@@ -1,0 +1,199 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Official Oxigraph image
+    # (oxigraph/oxigraph on
+    # Docker Hub, the Oxigraph
+    # project's own image),
+    # version-pinned to the
+    # 0.5.14 tag for amd64 and
+    # arm64 (verified from the
+    # registry manifest), not
+    # latest. The image is
+    # bundled unmodified.
+    # Oxigraph is dual-licensed
+    # under Apache-2.0 or MIT
+    # at your option, bundled
+    # dependencies under their
+    # own licences, and the
+    # Oxigraph name is a
+    # trademark of its owner
+    # (see the .lang, disclosed
+    # in all 26 languages). It
+    # is an RDF graph database
+    # with a SPARQL endpoint
+    # and an HTML query UI, in
+    # one container on this one
+    # port. There is no
+    # external database: the
+    # embedded RocksDB store
+    # persists as files in the
+    # TOS data folder (below).
+    image: oxigraph/oxigraph:0.5.14
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The TOS data folder is
+    # mounted at /data and
+    # holds the RocksDB files
+    # of the RDF dataset
+    # (verified live: triples
+    # inserted via /update and
+    # /store survive a restart
+    # from this folder).
+    # Privacy: anyone who can
+    # read the app data folder
+    # can read the whole
+    # dataset; keep the folder
+    # private and back it up.
+    # Deleting the app data
+    # folder deletes the
+    # dataset (disclosed in
+    # all 26 languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # HTTP port only (7878
+    # inside the container,
+    # Oxigraph's own port) at
+    # <NAS>:18457: HTML UI at
+    # /, SPARQL query at
+    # /query, SPARQL update at
+    # /update, both at /sparql
+    # and the Graph Store
+    # protocol at /store.
+    # There is NO
+    # authentication at all
+    # (see below) and the HTTP
+    # is unencrypted: anyone
+    # who can reach this port
+    # can read, insert and
+    # delete the whole dataset
+    # through /query, /update
+    # and /store (verified
+    # live). Trusted LAN only,
+    # never expose it to the
+    # internet (see the .lang,
+    # disclosed in all 26
+    # languages). This is the
+    # only published port.
+    ports:
+      - "18457:7878"
+    # Only the timezone and a
+    # loopback proxy bypass
+    # are set. No credential
+    # is packaged.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+    # user: "0:0" is
+    # DELIBERATE, same shape
+    # as Cortex / Loki. The
+    # image declares User 0
+    # and is distroless (only
+    # the /usr/local/bin/
+    # oxigraph binary; no
+    # shell or tools), so
+    # there is no setup step
+    # that could chown /data
+    # or drop privileges. A
+    # TOS data folder created
+    # root-owned would make
+    # the RocksDB store
+    # unwritable for an
+    # unprivileged user and
+    # the container would
+    # fail on first boot.
+    # Running as root only
+    # affects file ownership
+    # inside the mounted data
+    # folder. No privileged
+    # mode, host networking
+    # or device access is
+    # needed (7878 is above
+    # the privileged port
+    # range). This root
+    # reason is disclosed in
+    # the .lang in all 26
+    # languages and in the
+    # submission Remarks.
+    user: "0:0"
+    # No credential is
+    # packaged and Oxigraph
+    # itself has no
+    # authentication feature:
+    # upstream documents
+    # putting a separate
+    # nginx basic-auth proxy
+    # in front of /update and
+    # /store, which this
+    # single-container package
+    # does not include, so
+    # /query, /update, /sparql
+    # and /store are all
+    # unauthenticated
+    # (verified live: insert,
+    # store and delete all
+    # succeeded with no
+    # credentials). Disclosed
+    # strongly in all 26
+    # languages: trusted LAN
+    # only, never expose it
+    # to the internet.
+    # Third-party API
+    # disclosure: SPARQL
+    # Federated Query
+    # (SERVICE) connects to
+    # the external SPARQL
+    # endpoint named in the
+    # query, chosen by
+    # whoever submits it,
+    # sending that sub-query
+    # and the NAS source IP
+    # to that endpoint
+    # (verified live against
+    # a loopback endpoint);
+    # since queries are
+    # unauthenticated, anyone
+    # reaching the port can
+    # make it connect to
+    # arbitrary LAN or
+    # internet endpoints. It
+    # makes no other
+    # third-party API calls
+    # and sends no analytics
+    # or telemetry. This is
+    # disclosed in the .lang
+    # in all 26 languages.
+    # The command is the
+    # image's own default,
+    # stated explicitly.
+    command: ["serve", "--location", "/data", "--bind", "0.0.0.0:7878"]
+    # Healthcheck: the
+    # distroless image has no
+    # shell, curl or wget, so
+    # the probe uses the
+    # oxigraph binary itself:
+    # a SPARQL ASK whose
+    # SERVICE clause queries
+    # this server's own /query
+    # endpoint over HTTP,
+    # opening the store
+    # read-only from /data
+    # (verified live: exit 0
+    # with the server up,
+    # including on an empty
+    # dataset where the ASK
+    # answer is false, and
+    # exit 1 when nothing
+    # listens on the port).
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/oxigraph", "query", "--location", "/data", "--results-format", "json", "--query", "ASK { SERVICE <http://127.0.0.1:7878/query> { ?s ?p ?o } }"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+x-app-meta:
+  web:
+    port: 18457
+    protocol: http
