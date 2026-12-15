@@ -85,38 +85,14 @@ services:
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - no_proxy=127.0.0.1,localhost
-    # user: "0:0" is
-    # DELIBERATE, same shape
-    # as Cortex / Loki. The
-    # image declares User 0
-    # and is distroless (only
-    # the /usr/local/bin/
-    # oxigraph binary; no
-    # shell or tools), so
-    # there is no setup step
-    # that could chown /data
-    # or drop privileges. A
-    # TOS data folder created
-    # root-owned would make
-    # the RocksDB store
-    # unwritable for an
-    # unprivileged user and
-    # the container would
-    # fail on first boot.
-    # Running as root only
-    # affects file ownership
-    # inside the mounted data
-    # folder. No privileged
-    # mode, host networking
-    # or device access is
-    # needed (7878 is above
-    # the privileged port
-    # range). This root
-    # reason is disclosed in
-    # the .lang in all 26
-    # languages and in the
-    # submission Remarks.
-    user: "0:0"
+    # V1 remediation 2026-12-15 (campaign batch B4): runs as
+    # the unprivileged uid 1000. The image declares User 0 and
+    # is distroless (only the oxigraph binary; no shell or
+    # tools), so there is no setup step that could chown /data
+    # or drop privileges. The binary writes only /data, the
+    # TOS app data folder, which the installer chowns to this
+    # UID, so the RocksDB store is writable by this user.
+    user: "1000:1000"
     # No credential is
     # packaged and Oxigraph
     # itself has no
